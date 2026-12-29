@@ -1,0 +1,123 @@
+/* Tasmania uses the complete master exactly once. Sheet detail clips only display. */
+(()=>{
+ // Old cached HTML may reference this updated script without the new loader.
+ if(typeof TasData==='undefined'||typeof TasGeo==='undefined'||TAS_CATALOG.format!=='split-v2'){const fresh=new URL(location.href);fresh.searchParams.set('v','tas-layout4');if(fresh.href!==location.href){location.replace(fresh.href);return;}throw Error('页面缓存版本不一致，请刷新页面。');}
+ const D=TAS_CATALOG, host=document.createElement('section');host.id='tasDetail';host.hidden=true;document.querySelector('main').append(host);
+ let data=null,pending=null,ticket=0,observer=null;
+ const hide=()=>{ticket++;host.hidden=true;observer?.disconnect();};
+ const oldDirectory=directory;directory=function(){hide();oldDirectory();};home=directory;
+ for(const id of ['backResearch','backCatalog','navCatalog'])if($('#'+id))$('#'+id).onclick=directory;
+ for(const key of ['openUS','openUSMosaic']){const old=window[key];window[key]=(...args)=>{hide();return old(...args);};}
+ const oldCountry=openCountry;openCountry=(...args)=>{hide();return oldCountry(...args);};
+ const oldQA=$('#qaOpen').onclick;$('#qaOpen').onclick=()=>host.hidden?oldQA?.():openModal('塔斯马尼亚州资料查询','<p>可按地层代号、名称和原始属性检索，点选地图或要素列表查看记录。当前原型未连接生成式问答服务。</p>');
+ const oldRender=renderDirectory;renderDirectory=function(){if(window.TAS_STANDALONE)return;oldRender();const q=$('#catalogSearch').value.trim().toLowerCase();const sheets=D.sheets.filter(s=>!q||('澳大利亚 australia tasmania 塔斯马尼亚 mrt '+s.name+' '+s.slug+' '+s.id).toLowerCase().includes(q));if(!sheets.length)return;
+   const el=$('#researchEntry');const total='<button class="button" data-tas="all">塔斯马尼亚州全州总图</button>';
+   if(directoryMode==='list'){
+     el.querySelector('.directory-empty')?.closest('tr').remove();
+     el.querySelector('tbody').insertAdjacentHTML('beforeend',sheets.map(s=>`<tr><td><button class="text-link country-entry" data-tas="${s.slug}">塔斯马尼亚${s.name}幅</button><small>MRT ${s.id}${s.slug==='northwest'?' · 含金岛':''}</small></td><td>澳大利亚 / 塔斯马尼亚州</td><td>1:250,000</td><td>${s.date}<small>官方图幅目录日期</small></td><td><span class="coverage-tag">矢量要素</span><span class="coverage-tag">属性图例</span><small>${s.count.toLocaleString()} 条关联要素 · 5 个图层</small></td><td>MRT<small>塔斯马尼亚矿产资源局</small></td></tr>`).join(''));
+     const count=el.querySelector('.directory-count');const n=Number(count.textContent.match(/共 (\d+)/)?.[1]||0);count.textContent=`共 ${n+sheets.length} 个条目 · 塔斯马尼亚按四幅浏览，全州要素独立完整保留`;count.insertAdjacentHTML('beforebegin',`<div class="tas-directory-total">${total}<span>81,047 条完整主数据 · 含四幅图框外要素</span></div>`);
+   }else{el.querySelector('.overseas-grid > p')?.remove();el.querySelector('.quiet-note').textContent='英国按四个构成国浏览；美国为六幅指定范围（矢量来源 1:50 万）；塔斯马尼亚为四幅详情与完整全州总图（1:25 万），面填色取自官方色表。';el.querySelector('.overseas-grid').insertAdjacentHTML('beforeend',sheets.map(s=>`<button class="overseas-card" data-tas="${s.slug}"><div class="country-preview"><img loading="lazy" src="${s.thumbnail}" alt="塔斯马尼亚${s.name}地质矢量预览"></div><div class="country-card-copy"><strong>澳大利亚 · 塔斯马尼亚${s.name}幅</strong><span>${s.slug==='northwest'?'含金岛 · ':''}MRT ${s.id}</span><small>1:250,000 · 面、线、点五个图层</small></div></button>`).join(''));el.querySelector('.overseas').insertAdjacentHTML('afterbegin',`<div class="tas-directory-total">${total}<span>四幅详情与完整全州总图</span></div>`);}
+   el.querySelectorAll('[data-tas]').forEach(b=>b.onclick=()=>openTAS(b.dataset.tas,directoryMode==='map'?'map':'detail'));
+ };
+ $('#catalogSearch').oninput=renderDirectory;
+ $('#catalog .catalog-foot').textContent='国内部分为界面对照；英国按四个构成国浏览；美国为指定六幅；塔斯马尼亚州提供四幅详情及完整全州总图。';
+ if($('#catalog .catalog-banner p'))$('#catalog .catalog-banner p').textContent='英国四个构成国 · 美国六分幅 · 澳大利亚塔斯马尼亚州四分幅与全州总图';
+ if($('#catalog .catalog-banner .region-tag'))$('#catalog .catalog-banner .region-tag').textContent='塔斯马尼亚新增';
+ function load(){return TasData.load();}
+ function source(){openModal('塔斯马尼亚州 · 数据来源与覆盖',`<p>Mineral Resources Tasmania（MRT）Digital Geological Atlas 1:250,000。当前展示使用官方 TasGeology250.gpkg 全州矢量主数据，下载日期 2026-12-14。</p><p><a href="https://www.mrt.tas.gov.au/mrtdoc/public_files/geology-geopackage.zip" target="_blank" rel="noopener">官方 GeoPackage 下载</a></p><p>四幅：${D.sheets.map(s=>`<a href="${s.url}" target="_blank" rel="noopener">${s.name} ${s.id}</a>`).join('、')}。图幅目录日期不等于全州矢量数据版本。</p><p>金岛—极西北部（<a href="https://www.mrt.tas.gov.au/webdoc2/app/default/map_detail?id=897706" target="_blank" rel="noopener">897706</a>）仅保留来源记录，不作为第五个详情入口。其范围已被当前西北图框包含；这不表示官方撤销了该历史图幅。</p><p>全州数据保留 81,047 条唯一记录，四幅之间的关联记录不可相加作为全州总量。图框外约 3.3833 km² 地质面及全部图框外要素仍在全州总图中。金岛、弗林德斯岛、Cape Barren、Clarke、Bruny 与 Maria 有数据，麦夸里岛不在本源覆盖内；不宣称所有小离岛均已覆盖。</p><p>显示坐标采用 GDA94 / MGA zone 55（EPSG:28355），几何以 40 米容差简化用于浏览，完整几何保存在研发交付包。面填色取自官方 QLR，纹理、线型及产状点符号在本原型中简化。</p><p>入库版本：four-sheets-v2；批次：${D.batch}。原始字段在每条要素详情中完整展示，未收录扫描图、柱状图与剖面。</p>`);}
+ window.openTAS=async function(slug='all',mode=slug==='all'?'map':'detail'){
+   const target=D.sheets.find(s=>s.slug===slug);if(slug!=='all'&&!target)return;
+   const sheet=mode==='detail'?target:null;const focus=sheet?null:target;
+   const mine=++ticket;observer?.disconnect();for(const id of ['catalog','detail','regional','usDetail','usMosaic']){const p=$('#'+id);if(p)p.hidden=true;}
+   host.hidden=false;history.replaceState(null,'','#tas-'+(sheet?slug:'map-'+slug));
+   host.innerHTML='<p class="tas-loading" role="status">正在读取完整要素索引，地图将按所选图层加载…</p>';
+   try{const all=await load();if(mine!==ticket)return;render(sheet,all,focus);}catch(e){if(mine!==ticket)return;host.innerHTML=`<p class="tas-loading" role="alert">${esc(e.message)}</p><button class="button" id="tasRetry">重新加载</button>`;$('#tasRetry').onclick=()=>openTAS(slug,mode);}
+ };
+ function render(sheet,all,initialFocus){
+   let focus=initialFocus,marker=null;host.className=sheet?"tas-detail-page":"tas-state-page";
+   const renderTicket=ticket;
+   const rows=sheet?all.filter(f=>f.sheets.includes(sheet.id)):all, bounds=sheet?.bounds||D.bounds;
+   let chosen=null,query='',layer='all',page=0,legendKey='',view='map',opacity=.88,frames=true;
+   const enabled=new Set(['geology_units250k','faults250k']);let w=1,h=1,scale=1,ox=0,oy=0,drag=null,paint=0;
+   const title=sheet?`塔斯马尼亚${sheet.name}幅`:'塔斯马尼亚州全州地质图';
+   host.innerHTML=`<div class="region-breadcrumb"><button class="text-link" id="tasReturn">返回地质图${sheet?'列表':'分布'}</button><span>澳大利亚 / 塔斯马尼亚州${sheet?' / '+sheet.name:''}</span></div><div class="page-heading"><div><div class="eyebrow">澳大利亚 · Mineral Resources Tasmania</div><h1>${title}<span class="region-tag">${sheet?'图幅详情':'完整主数据'}</span></h1><p>1 : 250,000 <i></i> ${rows.length.toLocaleString()} 条要素 <i></i> ${sheet?'官方图幅 '+sheet.id+(sheet.slug==='northwest'?' · 包含金岛':''):'五个图层 · 保留图框外要素'}</p></div><button class="button" id="tasSource">数据来源与覆盖</button></div>
+   ${sheet?'':`<div class="tas-switch" aria-label="定位图幅"><span>定位图幅</span>${D.sheets.map(s=>`<button data-focus="${s.slug}" class="${focus?.id===s.id?'selected':''}">${s.name}幅${s.slug==='northwest'?' · 含金岛':''}</button>`).join('')}<button data-focus="all" class="${focus?'':'selected'}">全州总图</button></div>`}
+   <p class="tas-notice">${sheet?'本页按图框裁剪显示，边界要素可能关联多幅。查看图框外数据请进入全州总图。':'全州总图来自完整主数据，不由四幅拼接。四幅图框为浏览分区；金岛在西北幅内。'} 面填色采用官方色表，纹理及构造符号简化展示。</p>
+   <div class="detail-tabs" role="tablist"><button role="tab" data-tab="map" class="selected" aria-selected="true">地图与要素</button><button role="tab" data-tab="records" aria-selected="false">要素列表 <span>${rows.length.toLocaleString()}</span></button><button role="tab" data-tab="overview" aria-selected="false">图幅概览</button></div>
+   <div class="tas-filters"><input id="tasSearch" aria-label="搜索塔斯马尼亚要素" placeholder="搜索代号、名称、描述或原始属性"><select id="tasLayer" aria-label="筛选塔斯马尼亚图层"><option value="all">全部图层</option>${D.layers.map(l=>`<option value="${l.id}">${l.name}</option>`).join('')}</select><span id="tasMatches" role="status"></span><button class="button" id="tasClear">清除筛选与选择</button></div>
+   <section id="tasMapView"><div class="tas-load-status" role="status"><span id="tasLoadStatus"></span><button class="button" id="tasLoadRetry" hidden>重试图层加载</button></div><div class="tas-map-layout"><aside class="tas-legend"><h3>地质单元图例</h3><p>选择图例后，地图与列表同步筛选。</p><div id="tasLegends"></div></aside><div class="tas-map-content"><div class="regional-map-head"><strong>${sheet?sheet.name+'幅地质分布':'塔斯马尼亚州完整地质分布'}</strong><button class="text-link" id="tasReset">重置视图</button></div><div class="tas-layers">${D.layers.map(l=>`<label><input type="checkbox" data-tas-layer="${l.id}" ${enabled.has(l.id)?'checked':''}>${l.name} <small>${rows.filter(f=>f.layer===l.id).length.toLocaleString()}</small></label>`).join('')}</div><div class="tas-map-options"><label>面透明度 <input id="tasOpacity" type="range" aria-label="塔斯马尼亚面透明度" min="10" max="100" value="88"></label>${sheet?'':'<label><input type="checkbox" id="tasFrames" checked>显示四幅图框</label>'}<span>拖动平移 · 滚轮缩放 · 点选属性</span></div><div class="tas-canvas-wrap"><canvas id="tasCanvas" aria-label="${title}，支持点选要素与拖动缩放"></canvas><div class="map-tools"><button id="tasZoomIn" aria-label="放大塔斯马尼亚地图">＋</button><button id="tasZoomOut" aria-label="缩小塔斯马尼亚地图">−</button><button id="tasFit" aria-label="适应塔斯马尼亚范围">⌖</button></div><div class="tas-focus-message" id="tasFocusMessage"></div><div class="tas-map-credit">MRT · GDA94 / MGA55<br>仅供原型浏览，非精确测量</div></div><div id="tasSelection" aria-live="polite">点选地图，或从要素列表定位记录。</div></div></div></section>
+   <section id="tasRecordsView" hidden><div class="table-wrap"><table><thead><tr><th>记录 / 代号</th><th>图层</th><th>名称与描述</th><th>操作</th></tr></thead><tbody id="tasRows"></tbody></table></div><div class="pagination"><button id="tasPrev">上一页</button><span id="tasPage"></span><button id="tasNext">下一页</button></div></section>
+   <section id="tasOverviewView" hidden><div class="tas-overview"><article><h2>${title}</h2><p>${sheet?`官方图幅编号 ${sheet.id}，目录日期 ${sheet.date}。`:'完整主数据含 17,790 个地质面、55,028 条线和 8,229 个产状与构造点。'}</p><p>分幅详情使用同一套主数据及分幅关联，通过图框裁剪浏览。原始字段、唯一记录标识和来源均可追溯。</p><p>金岛归西北幅，第五幅仅保留来源。全州总图保留图框外数据；麦夸里岛不在本源覆盖中。</p><p>柱状图、剖面与扫描图未收录。当前页面用于数据接入评审。</p><button class="button" id="tasOverviewSource">查看完整来源与覆盖说明</button></article><article><h2>图层构成</h2>${D.layers.map(l=>`<p>${l.name}<strong>${rows.filter(f=>f.layer===l.id).length.toLocaleString()}</strong></p>`).join('')}</article></div></section>`;
+   const canvas=$('#tasCanvas'),ctx=canvas.getContext('2d');
+   $('#tasReturn').onclick=()=>{directoryMode=sheet?'list':'map';directory();};
+   const panel=host.querySelector('.tas-legend');
+   panel.classList.add('regional-form');
+   panel.querySelector('h3').textContent=sheet?'地层 / 地质单元检索':'地质图例检索';
+   panel.querySelector('p').textContent='按英文原名、MRT 代号或原始属性检索，选择结果查看地图分布。';
+   panel.insertBefore(host.querySelector('.tas-filters'),$('#tasLegends'));
+   $('#tasSearch').placeholder='例如 Dolerite、Jd、sandstone';
+   const searchLabel=document.createElement('label');searchLabel.htmlFor='tasSearch';searchLabel.textContent='英文原名、MRT 代号或原始属性';$('#tasSearch').before(searchLabel);
+   const searchButton=document.createElement('button');searchButton.className='primary';searchButton.textContent='检索';searchButton.id='tasRunSearch';$('#tasSearch').after(searchButton);
+   const layerLabel=document.createElement('label');layerLabel.htmlFor='tasLayer';layerLabel.textContent='专题图层';$('#tasLayer').before(layerLabel);
+   const resultsSummary=document.createElement('p');resultsSummary.id='tasGroupCount';resultsSummary.className='quiet-note';$('#tasLegends').before(resultsSummary);
+   if(sheet){panel.insertAdjacentHTML('afterbegin',`<section class="tas-location-form"><h2>研究区域检索</h2><label for="tasLocation">${sheet.name}幅内地名或经纬度</label><div class="search-line"><input id="tasLocation" placeholder="预设地名或经度,纬度"><button id="tasLocate" class="primary">定位</button></div><p class="quiet-note">支持下方预设地点，或输入经度,纬度；仅定位本幅范围。</p><div class="quick-places" id="tasPlaces"></div><p id="tasLocationMessage" role="status"></p><hr></section>`);}
+   function focusMap(slug){focus=D.sheets.find(s=>s.slug===slug)||null;fit(focus?.bounds||bounds);host.querySelectorAll('[data-focus]').forEach(b=>b.classList.toggle('selected',b.dataset.focus===(focus?.slug||'all')));$('#tasFocusMessage').textContent=focus?'已定位：'+focus.name+'幅 · 仍可浏览相邻区域':'全州完整地图 · 可浏览图框外数据';if(!sheet)history.replaceState(null,'','#tas-map-'+(focus?.slug||'all'));}
+   $('#tasReset').onclick=()=>{marker=null;sheet?fit():focusMap('all');};
+   host.querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>focusMap(b.dataset.focus));
+   $('#tasFocusMessage').textContent=sheet?'仅展示'+sheet.name+'幅':focus?'已定位：'+focus.name+'幅 · 仍可浏览相邻区域':'全州完整地图 · 可浏览图框外数据';
+
+   if(sheet){
+     const inside=p=>p[0]>=bounds[0]&&p[0]<=bounds[2]&&p[1]>=bounds[1]&&p[1]<=bounds[3];
+     const presets=TasGeo.places.filter(p=>inside(TasGeo.project(p.lon,p.lat)));
+     $('#tasPlaces').innerHTML=presets.map((p,i)=>`<button data-place="${i}">${esc(p.name)}</button>`).join('')+'<button id="tasSheetCenter">本幅中心</button>';
+     function locate(){const raw=$('#tasLocation').value.trim();const place=presets.find(p=>p.name.toLowerCase().includes(raw.toLowerCase())&&raw);let pair=place?[place.lon,place.lat]:raw.split(/[,，]/).map(x=>Number(x.trim()));
+       if(!place&&(!/^\s*-?\d+(?:\.\d+)?\s*[,，]\s*-?\d+(?:\.\d+)?\s*$/.test(raw)||pair.length!==2)||!pair.every(Number.isFinite)){ $('#tasLocationMessage').textContent='请选择预设地点，或按经度,纬度输入坐标。';return;}
+       if(pair[0]<140||pair[0]>151||pair[1]<-45||pair[1]>-38){$('#tasLocationMessage').textContent='坐标不在本幅范围内，请检查经度、纬度。';return;}
+       const p=TasGeo.project(...pair);if(!inside(p)){$('#tasLocationMessage').textContent='坐标不在本幅范围内，请检查经度、纬度。';return;}
+       marker=p;fit([p[0]-18,p[1]-18,p[0]+18,p[1]+18]);$('#tasLocationMessage').textContent='已定位：'+(place?.name||raw);}
+     $('#tasLocate').onclick=locate;$('#tasLocation').onkeydown=e=>{if(e.key==='Enter')locate();};host.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>{$('#tasLocation').value=presets[+b.dataset.place].name;locate();});$('#tasSheetCenter').onclick=()=>{marker=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2];fit();$('#tasLocationMessage').textContent='已定位：本幅中心';};
+   }
+   const requested=new Set();
+   function loadStatus(){if(renderTicket!==ticket||host.hidden)return;const active=D.layers.filter(l=>enabled.has(l.id));const waiting=active.filter(l=>TasData.state(l.id)==='loading'),failed=active.filter(l=>TasData.state(l.id)==='error');$('#tasLoadStatus').textContent=failed.length?'部分图层未加载：'+failed.map(l=>l.name).join('、')+'；完整记录仍可检索。':waiting.length?'完整记录已就绪，正在绘制：'+waiting.map(l=>l.name).join('、')+'…':'已选图层加载完成 · 全部 '+rows.length.toLocaleString()+' 条记录可查询';$('#tasLoadRetry').hidden=!failed.length;}
+   function ensureEnabled(){for(const id of enabled){if(requested.has(id))continue;requested.add(id);TasData.ensure(id).then(()=>{if(renderTicket===ticket&&!host.hidden){loadStatus();schedule();}}).catch(()=>loadStatus());}loadStatus();}
+   $('#tasLoadRetry').onclick=()=>{for(const id of enabled)if(TasData.state(id)==='error')requested.delete(id);ensureEnabled();};
+   const layerName=id=>D.layers.find(l=>l.id===id).name;
+   const text=f=>f.legend.name||f.legend.description||f.legend.code||f.key;
+   function matches(f){return(layer==='all'||f.layer===layer)&&(!legendKey||f.legend.key===legendKey)&&(!query||(f.key+' '+f.legend.code+' '+text(f)+' '+f.values.join(' ')).toLowerCase().includes(query));}
+   let filtered=rows;
+   function attrs(f){const obj=Object.fromEntries(f.columns.map((k,i)=>[k,f.values[i]]));openModal(`${layerName(f.layer)} · ${f.legend.code||f.fid}`,`<p>唯一记录：${esc(f.key)}；关联图幅：${f.sheets.map(id=>D.sheets.find(s=>s.id===id)?.name||id).join('、')||'四幅图框外'}。</p><p>原始字段如下；产状字段中 -1 等原值保留，表示未知或未赋值，不代表实测角度。</p><pre class="tas-attrs">${esc(JSON.stringify(obj,null,2))}</pre>`);}
+   function select(f){chosen=f;$('#tasSelection').innerHTML=f?`<strong>${esc(f.legend.code)} · ${esc(text(f))}</strong><span>${esc(f.key)} · ${layerName(f.layer)}</span><button class="button" id="tasAttrs">查看完整属性</button>`:'点选地图，或从要素列表定位记录。';if(f)$('#tasAttrs').onclick=()=>attrs(f);schedule();}
+   function fit(b=bounds){const dx=Math.max(b[2]-b[0],.3),dy=Math.max(b[3]-b[1],.3);scale=Math.min((w-56)/dx,(h-56)/dy);ox=w/2-(b[0]+b[2])/2*scale;oy=h/2-(b[1]+b[3])/2*scale;schedule();}
+   function setView(v){view=v;const filters=host.querySelector('.tas-filters');if(v==='records')$('#tasRecordsView').prepend(filters);else if(v==='map')panel.insertBefore(filters,resultsSummary);for(const n of ['map','records','overview'])$('#tas'+n[0].toUpperCase()+n.slice(1)+'View').hidden=v!==n;host.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('selected',b.dataset.tab===v);b.setAttribute('aria-selected',String(b.dataset.tab===v));});if(v==='map')resize();}
+   function update(){filtered=rows.filter(matches);renderLegends();page=0;$('#tasMatches').textContent=`匹配 ${filtered.length.toLocaleString()} 条`;table();schedule();}
+   function table(){const max=Math.max(1,Math.ceil(filtered.length/25));page=Math.min(page,max-1);$('#tasRows').innerHTML=filtered.slice(page*25,page*25+25).map(f=>`<tr><td>${esc(f.legend.code||'—')}<small>${esc(f.key)}</small></td><td>${layerName(f.layer)}</td><td>${esc(text(f))}</td><td><button class="text-link" data-attr="${f.key}">属性</button> <button class="text-link" data-locate="${f.key}">地图定位</button></td></tr>`).join('')||'<tr><td colspan="4">暂无匹配要素。</td></tr>';$('#tasPage').textContent=`第 ${page+1} / ${max} 页 · ${filtered.length.toLocaleString()} 条`;$('#tasPrev').disabled=page===0;$('#tasNext').disabled=page>=max-1;$('#tasRows').querySelectorAll('[data-attr]').forEach(b=>b.onclick=()=>attrs(filtered.find(f=>f.key===b.dataset.attr)));$('#tasRows').querySelectorAll('[data-locate]').forEach(b=>b.onclick=()=>{const f=filtered.find(f=>f.key===b.dataset.locate);enabled.add(f.layer);host.querySelector(`[data-tas-layer="${f.layer}"]`).checked=true;setView('map');fit(f.bbox);select(f);});}
+   function renderLegends(){
+     const counts=new Map();for(const f of rows){if((layer==='all'||layer===f.layer)&&(!query||(f.key+' '+f.legend.code+' '+text(f)+' '+f.values.join(' ')).toLowerCase().includes(query)))counts.set(f.legend.key,(counts.get(f.legend.key)||0)+1);}
+     const ls=D.legends.filter(l=>counts.has(l.key)).sort((a,b)=>counts.get(b.key)-counts.get(a.key));
+     $('#tasGroupCount').textContent=(sheet?sheet.name+'幅':'全州')+' · '+ls.length+' 个单元分组 · '+[...counts.values()].reduce((a,b)=>a+b,0).toLocaleString()+' 条关联要素';
+     $('#tasLegends').innerHTML=ls.map(l=>`<button class="tas-legend-item ${legendKey===l.key?'selected':''}" data-legend="${l.key}"><i style="background:${l.color}"></i><span><strong>${esc(l.name||l.description||l.code)}</strong><small>${esc(l.code)} · ${layerName(l.layer)} · ${counts.get(l.key).toLocaleString()} 条</small></span></button>`).join('')||'<p>暂无匹配结果。</p>';
+     host.querySelectorAll('[data-legend]').forEach(b=>b.onclick=()=>{legendKey=legendKey===b.dataset.legend?'':b.dataset.legend;if(legendKey){const l=D.legends.find(l=>l.key===legendKey);enabled.add(l.layer);host.querySelector(`[data-tas-layer="${l.layer}"]`).checked=true;}update();});
+   }
+   function schedule(){ensureEnabled();if(!paint)paint=requestAnimationFrame(()=>{paint=0;draw();});}
+   function visible(f){const b=f.bbox;return b[2]*scale+ox>=0&&b[0]*scale+ox<=w&&b[3]*scale+oy>=0&&b[1]*scale+oy<=h;}
+   function draw(){if(host.hidden||view!=='map')return;const dpr=devicePixelRatio||1;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle='#edf2f5';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);if(sheet){ctx.beginPath();ctx.rect(bounds[0],bounds[1],bounds[2]-bounds[0],bounds[3]-bounds[1]);ctx.clip();}
+     for(const f of filtered){if(!enabled.has(f.layer)||!visible(f)||!TasData.shape(f))continue;ctx.globalAlpha=f.layer==='geology_units250k'?opacity:1;ctx.fillStyle=f.legend.color;ctx.strokeStyle=f.layer==='faults250k'?'#94394a':f.layer==='contacts250k'?'#65656b':'#496879';ctx.lineWidth=(f.layer==='faults250k'?1.1:.65)/scale;if(Array.isArray(f.shape)){ctx.beginPath();ctx.arc(f.shape[0],f.shape[1],2.3/scale,0,Math.PI*2);ctx.fillStyle='#34465e';ctx.fill();}else if(f.layer==='geology_units250k')ctx.fill(f.shape,'evenodd');else ctx.stroke(f.shape);}
+     ctx.globalAlpha=1;if(chosen&&TasData.shape(chosen)){ctx.strokeStyle='#e51f67';ctx.lineWidth=3/scale;if(Array.isArray(chosen.shape)){ctx.beginPath();ctx.arc(chosen.shape[0],chosen.shape[1],7/scale,0,Math.PI*2);ctx.stroke();}else ctx.stroke(chosen.shape);}
+     if(marker){ctx.fillStyle='#e12769';ctx.beginPath();ctx.arc(marker[0],marker[1],5/scale,0,Math.PI*2);ctx.fill();}ctx.restore();if(frames||sheet){ctx.setLineDash([5,4]);ctx.strokeStyle='#5550a6';ctx.lineWidth=1;ctx.font='13px sans-serif';for(const s of sheet?[sheet]:D.sheets){const b=s.bounds;ctx.lineWidth=focus?.id===s.id?2.5:1;ctx.strokeRect(b[0]*scale+ox,b[1]*scale+oy,(b[2]-b[0])*scale,(b[3]-b[1])*scale);if(!sheet){ctx.fillStyle='#fff';ctx.fillRect(b[0]*scale+ox+4,b[1]*scale+oy+4,65,23);ctx.fillStyle='#45416f';ctx.fillText(s.name+'幅',b[0]*scale+ox+10,b[1]*scale+oy+20);}}ctx.setLineDash([]);}}
+   function resize(){if(view!=='map')return;const b=canvas.parentElement.getBoundingClientRect();if(!b.width||!b.height)return;const first=w===1,cx=(w/2-ox)/scale,cy=(h/2-oy)/scale;w=b.width;h=b.height;canvas.width=Math.round(w*(devicePixelRatio||1));canvas.height=Math.round(h*(devicePixelRatio||1));if(first)fit(focus?.bounds||bounds);else{ox=w/2-cx*scale;oy=h/2-cy*scale;schedule();}}
+   function zoom(f,x=w/2,y=h/2){const next=Math.max(.1,Math.min(3000,scale*f));ox=x-(x-ox)*next/scale;oy=y-(y-oy)*next/scale;scale=next;schedule();}
+   canvas.onwheel=e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.2:1/1.2,e.clientX-r.left,e.clientY-r.top);};
+   canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,ox,oy,moved:false};canvas.setPointerCapture(e.pointerId);};
+   canvas.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;ox=drag.ox+dx;oy=drag.oy+dy;schedule();};
+   canvas.onpointercancel=()=>{drag=null;};canvas.onpointerup=e=>{if(!drag)return;const moved=drag.moved;drag=null;if(moved)return;const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left-ox)/scale,y=(e.clientY-r.top-oy)/scale;if(sheet&&(x<bounds[0]||x>bounds[2]||y<bounds[1]||y>bounds[3]))return;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.lineWidth=7/scale;let found=null;for(let i=filtered.length-1;i>=0;i--){const f=filtered[i],b=f.bbox,t=5/scale;if(!enabled.has(f.layer)||x<b[0]-t||x>b[2]+t||y<b[1]-t||y>b[3]+t||!TasData.shape(f))continue;if(Array.isArray(f.shape)?Math.hypot(x-f.shape[0],y-f.shape[1])<t:f.layer==='geology_units250k'?ctx.isPointInPath(f.shape,x,y,'evenodd'):ctx.isPointInStroke(f.shape,x,y)){found=f;break;}}ctx.restore();select(found);};
+   $('#tasSource').onclick=$('#tasOverviewSource').onclick=source;
+   host.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>openTAS(b.dataset.route));host.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setView(b.dataset.tab));
+   host.querySelectorAll('[data-tas-layer]').forEach(b=>b.onchange=()=>{b.checked?enabled.add(b.dataset.tasLayer):enabled.delete(b.dataset.tasLayer);schedule();});
+   function runSearch(){query=$('#tasSearch').value.trim().toLowerCase();legendKey='';update();}$('#tasRunSearch').onclick=runSearch;$('#tasSearch').onkeydown=e=>{if(e.key==='Enter')runSearch();};$('#tasLayer').onchange=e=>{layer=e.target.value;if(layer!=='all'){enabled.add(layer);host.querySelector(`[data-tas-layer="${layer}"]`).checked=true;}update();};$('#tasOpacity').oninput=e=>{opacity=Number(e.target.value)/100;schedule();};if($('#tasFrames'))$('#tasFrames').onchange=e=>{frames=e.target.checked;schedule();};
+   $('#tasClear').onclick=()=>{query='';layer='all';legendKey='';$('#tasSearch').value='';$('#tasLayer').value='all';host.querySelectorAll('[data-legend]').forEach(b=>b.classList.remove('selected'));select(null);update();};
+   $('#tasPrev').onclick=()=>{page--;table();};$('#tasNext').onclick=()=>{page++;table();};$('#tasFit').onclick=()=>{marker=null;sheet?fit():focusMap('all');};$('#tasZoomIn').onclick=()=>zoom(1.4);$('#tasZoomOut').onclick=()=>zoom(1/1.4);
+   update();observer=new ResizeObserver(resize);observer.observe(canvas.parentElement);resize();
+ }
+ renderDirectory();
+ if(initialHash.startsWith('tas-map-'))openTAS(initialHash.slice(8),'map');else if(initialHash.startsWith('tas-'))openTAS(initialHash.slice(4),'detail');
+})();

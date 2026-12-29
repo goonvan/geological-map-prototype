@@ -1,0 +1,24 @@
+{
+  "dataset": "BGS_GEOLOGY_625K_UK",
+  "version": "bgs_uk_1448a486c796d0720aeba7",
+  "map_id": 21,
+  "version_id": 21,
+  "features": 27112,
+  "layers": {
+    "bedrock": 10561,
+    "dyke": 3225,
+    "fault": 2724,
+    "superficial": 10602
+  },
+  "countries": [
+    "E92000001",
+    "W92000004",
+    "S92000003",
+    "N92000002"
+  ],
+  "asset": "data-uk-62c0cf039591.js",
+  "sha256": "62c0cf0395918a7c48b2682eecc502f516151d8f25ddf8b72b524ea24a9e7e7e",
+  "source_sha256": "ffabcae49f1374e39d9cb1f4ef5f72d3a07d8ec191e34288f368be7f17e04634",
+  "unique_source_keys": true,
+  "legacy_asset_removed": true
+}
